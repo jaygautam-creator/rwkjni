@@ -35,7 +35,8 @@ function OutOfSampleNote({ onOpen }: { onOpen: () => void }) {
   if (coverage == null) return null
   return (
     <p className="mt-2 text-xs text-slate-700">
-      In-sample. Out-of-sample, this buffer covers only {percent(coverage)}.{' '}
+      In-sample figure. A buffer set this way on past days covered only {percent(coverage)} of unseen
+      hours (10 Jan – 1 Feb).{' '}
       <button type="button" onClick={onOpen} className="font-semibold text-blue-700 underline">
         See Bias Correction
       </button>
