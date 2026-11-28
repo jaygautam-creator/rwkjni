@@ -29,7 +29,7 @@ function Curve({ points }: { points: HorizonPoint[] }) {
       </Card>
       <ChartCard
         title="How forecast quality decays with lead time"
-        subtitle="Error in MW against horizon in hours"
+        subtitle="Error (axis in GW) against horizon in hours"
         height={380}
         legend={[
           { label: 'MAE', color: COLORS.forecast },

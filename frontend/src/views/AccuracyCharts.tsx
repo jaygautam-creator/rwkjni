@@ -4,8 +4,10 @@ import type { Accuracy, DayStats, ForecastLevelStats, HistogramBin, HourStats, S
 import { ChartCard, type LegendItem } from '../components/Card'
 import { ChartTooltip } from '../components/ChartTooltip'
 import { gigawatts, mw, number, signed, ukDay, ukDayTime } from '../lib/format'
+import { withGaps } from '../lib/series'
 import { AXIS, COLORS, errorColor } from '../lib/theme'
 
+const HOUR_MS = 3_600_000
 const MARGIN = { top: 4, right: 12, bottom: 0, left: 0 }
 const ERROR_LEGEND: LegendItem[] = [
   { label: 'Over-forecast (short)', color: COLORS.over, shape: 'box' },
@@ -17,11 +19,14 @@ const grid = <CartesianGrid stroke={COLORS.grid} vertical={false} />
 const gwAxis = <YAxis tickFormatter={gigawatts} unit=" GW" width={68} {...AXIS} />
 
 function MonthChart({ series }: { series: SeriesPoint[] }) {
-  const rows = useMemo(() => series.map((p) => ({ ...p, t: Date.parse(p.start_time) })), [series])
+  const rows = useMemo(
+    () => withGaps(series.map((p) => ({ ...p, t: Date.parse(p.start_time) })), HOUR_MS),
+    [series],
+  )
   return (
     <ChartCard
       title="Forecast against actual over the month"
-      subtitle="Hourly, MW, UK time"
+      subtitle="Hourly, axis in GW, UK time"
       className="lg:col-span-2"
       legend={[
         { label: 'Forecast', color: COLORS.forecast },
@@ -38,11 +43,14 @@ function MonthChart({ series }: { series: SeriesPoint[] }) {
               <ChartTooltip<(typeof rows)[number]>
                 describe={(r) => ({
                   title: ukDayTime(r.t),
-                  rows: [
-                    ['Forecast', mw(r.forecast_mw)],
-                    ['Actual', mw(r.actual_mw)],
-                    ['Error', `${signed(r.forecast_mw - r.actual_mw)} MW`],
-                  ],
+                  rows:
+                    'forecast_mw' in r
+                      ? [
+                          ['Forecast', mw(r.forecast_mw)],
+                          ['Actual', mw(r.actual_mw)],
+                          ['Error', `${signed(r.forecast_mw - r.actual_mw)} MW`],
+                        ]
+                      : [['No forecast this old', '']],
                 })}
               />
             }
@@ -121,7 +129,7 @@ function Histogram({ data }: { data: HistogramBin[] }) {
 
 function DailyChart({ data }: { data: DayStats[] }) {
   return (
-    <ChartCard title="MAE by delivery day" subtitle="MW; taller bars are worse days">
+    <ChartCard title="MAE by delivery day" subtitle="Axis in GW; taller bars are worse days">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={MARGIN} barCategoryGap={2}>
           {grid}

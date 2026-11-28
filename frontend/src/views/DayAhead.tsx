@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { fetchDay, type Day, type Meta } from '../api/client'
 import { AsyncView } from '../components/AsyncView'
 import { ChartCard, Kpi, type LegendItem } from '../components/Card'
 import { ChartTooltip, type TooltipContent } from '../components/ChartTooltip'
 import { useAsync } from '../hooks/useAsync'
+import { isSelectableDay, shiftDay } from '../lib/dates'
 import { gigawatts, mw, number, signed, ukDayTime, ukTime } from '../lib/format'
 import { AXIS, COLORS } from '../lib/theme'
 
@@ -54,7 +55,7 @@ function DayChart({ day, showVintages }: { day: Day; showVintages: boolean }) {
   if (showVintages) legend.push({ label: 'Other forecast vintages', color: COLORS.vintage })
 
   return (
-    <ChartCard title="Wind generation for the delivery day" subtitle="MW, UK time" legend={legend} height={400}>
+    <ChartCard title="Wind generation for the delivery day" subtitle="Axis in GW, values in MW, UK time" legend={legend} height={400}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={rows} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid stroke={COLORS.grid} vertical={false} />
@@ -93,12 +94,6 @@ function ForecastUsed({ day }: { day: Day }) {
   )
 }
 
-function shiftDay(isoDate: string, days: number): string {
-  const moved = new Date(`${isoDate}T00:00:00Z`)
-  moved.setUTCDate(moved.getUTCDate() + days)
-  return moved.toISOString().slice(0, 10)
-}
-
 function DayArrow({ label, symbol, disabled, onClick }: {
   label: string
   symbol: string
@@ -118,6 +113,41 @@ function DayArrow({ label, symbol, disabled, onClick }: {
   )
 }
 
+/**
+ * Uncontrolled on purpose: while a date is typed the input passes through out-of-range values,
+ * and writing the old value back at that moment corrupts what the user is typing.
+ */
+function DateInput({ date, min, max, onDateChange }: {
+  date: string
+  min: string
+  max: string
+  onDateChange: (date: string) => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  // Follow changes made elsewhere (the arrow buttons).
+  useEffect(() => {
+    if (input.current && input.current.value !== date) input.current.value = date
+  }, [date])
+
+  return (
+    <input
+      ref={input}
+      id="delivery-day"
+      type="date"
+      defaultValue={date}
+      min={min}
+      max={max}
+      onChange={(event) => {
+        if (isSelectableDay(event.target.value, min, max)) onDateChange(event.target.value)
+      }}
+      onBlur={(event) => {
+        event.target.value = date
+      }}
+      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm shadow-sm"
+    />
+  )
+}
+
 export function DayAhead({ meta, date, onDateChange }: {
   meta: Meta
   date: string
@@ -134,18 +164,7 @@ export function DayAhead({ meta, date, onDateChange }: {
             Delivery day
           </label>
           <DayArrow label="Previous day" symbol="←" disabled={date <= meta.delivery_start} onClick={() => onDateChange(shiftDay(date, -1))} />
-          <input
-            id="delivery-day"
-            type="date"
-            value={date}
-            min={meta.delivery_start}
-            max={meta.delivery_end}
-            onChange={(event) => {
-              const next = event.target.value
-              if (next >= meta.delivery_start && next <= meta.delivery_end) onDateChange(next)
-            }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm shadow-sm"
-          />
+          <DateInput date={date} min={meta.delivery_start} max={meta.delivery_end} onDateChange={onDateChange} />
           <DayArrow label="Next day" symbol="→" disabled={date >= meta.delivery_end} onClick={() => onDateChange(shiftDay(date, 1))} />
         </div>
         <label className="flex items-center gap-2 text-sm text-slate-700">

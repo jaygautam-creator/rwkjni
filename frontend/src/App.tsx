@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
 import { fetchMeta } from './api/client'
 import { AsyncView, Spinner } from './components/AsyncView'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { MethodologyDrawer } from './components/MethodologyDrawer'
 import { useAsync } from './hooks/useAsync'
 import type { AccuracySettings } from './views/Accuracy'
@@ -41,14 +42,14 @@ export default function App() {
               Methodology
             </button>
           </div>
-          <nav className="mt-4 flex gap-6 overflow-x-auto">
+          <nav className="mt-4 flex gap-4 overflow-x-auto sm:gap-6">
             {TABS.map((name) => (
               <button
                 key={name}
                 type="button"
                 aria-current={tab === name ? 'page' : undefined}
                 onClick={() => setTab(name)}
-                className={`whitespace-nowrap border-b-2 pb-2 text-sm font-medium ${
+                className={`whitespace-nowrap border-b-2 pb-2 text-xs font-medium sm:text-sm ${
                   tab === name
                     ? 'border-blue-600 text-blue-700'
                     : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -61,15 +62,17 @@ export default function App() {
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6">
-        <Suspense fallback={<Spinner />}>
-          {tab === 'Day-Ahead View' && (
-            <AsyncView state={meta}>
-              {(data) => <DayAhead meta={data} date={date} onDateChange={setDate} />}
-            </AsyncView>
-          )}
-          {tab === 'Forecast Accuracy' && <Accuracy settings={accuracy} onChange={setAccuracy} />}
-          {tab === 'Horizon Analysis' && <Horizon />}
-        </Suspense>
+        <ErrorBoundary key={tab}>
+          <Suspense fallback={<Spinner />}>
+            {tab === 'Day-Ahead View' && (
+              <AsyncView state={meta}>
+                {(data) => <DayAhead meta={data} date={date} onDateChange={setDate} />}
+              </AsyncView>
+            )}
+            {tab === 'Forecast Accuracy' && <Accuracy settings={accuracy} onChange={setAccuracy} />}
+            {tab === 'Horizon Analysis' && <Horizon />}
+          </Suspense>
+        </ErrorBoundary>
       </main>
       {showMethodology && <MethodologyDrawer meta={meta.data} onClose={closeMethodology} />}
     </div>

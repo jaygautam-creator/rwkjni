@@ -153,7 +153,10 @@ horizon mode. Bad parameters return 422; unavailable data returns 503.
 | `hooks/useDebounced.ts` | debounce for the horizon slider |
 | `lib/format.ts` | number and UK-time formatting |
 | `lib/theme.ts` | chart colours |
+| `lib/dates.ts` | delivery-day stepping and validation |
+| `lib/series.ts` | breaks chart lines across missing hours |
 | `components/AsyncView.tsx` | spinner and error card |
+| `components/ErrorBoundary.tsx` | reload prompt if a view fails to load |
 | `components/Card.tsx` | cards, KPI tiles, legends |
 | `components/ChartTooltip.tsx` | shared chart tooltip |
 | `components/MethodologyDrawer.tsx` | methodology side drawer |
@@ -161,6 +164,8 @@ horizon mode. Bad parameters return 422; unavailable data returns 503.
 | `views/Accuracy.tsx` | Forecast Accuracy controls and KPIs |
 | `views/AccuracyCharts.tsx` | Forecast Accuracy charts |
 | `views/Horizon.tsx` | Horizon Analysis |
+
+`frontend/tests/lib.test.ts` holds the frontend unit tests.
 
 ## How to run
 
@@ -195,8 +200,10 @@ npm run dev
 ```bash
 (cd backend && ../.venv/bin/python -m pytest -q)
 .venv/bin/ruff check .
-(cd frontend && npm run build && npm run lint)
+(cd frontend && npm run build && npm run lint && npm test)
 ```
+
+`npm test` runs TypeScript directly with Node's test runner, so it needs Node 22.18+.
 
 ### d) Refresh the snapshot
 
