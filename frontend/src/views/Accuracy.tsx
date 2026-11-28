@@ -8,6 +8,7 @@ import { mw, number, percent, signed } from '../lib/format'
 import { AccuracyCharts } from './AccuracyCharts'
 
 const MAX_SLIDER_HOURS = 48
+const TOTAL_HOURS = 744 // 31 delivery days x 24 h
 
 export interface AccuracySettings {
   mode: Mode
@@ -30,12 +31,12 @@ function BiasCallout({ bias }: { bias: number | null }) {
 function Kpis({ report }: { report: Report }) {
   const { summary: s, planning_buffer: buffer } = report
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       <Kpi label="MAE" value={number(s.mae_mw)} unit="MW" note="Mean absolute error" />
       <Kpi label="RMSE" value={number(s.rmse_mw)} unit="MW" note="Penalises large misses" />
       <Kpi label="Bias" value={signed(s.bias_mw)} unit="MW" note="Positive = over-forecast" />
       <Kpi label="nMAE" value={percent(s.nmae_pct)} note="MAE ÷ mean actual" />
-      <Card className="border-blue-300 bg-blue-50 sm:col-span-2 lg:col-span-4">
+      <Card className="border-blue-300 bg-blue-50 md:col-span-2 lg:col-span-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-blue-800">Planning buffer (P90)</p>
         <p className="mt-1 text-3xl font-semibold text-slate-900">{mw(buffer.p90_mw)}</p>
         <p className="mt-1 text-sm text-slate-800">{buffer.message}</p>
@@ -108,6 +109,12 @@ export function Accuracy({ settings, onChange }: {
         {({ report, series }) => (
           <div className="space-y-4">
             <BiasCallout bias={report.summary.bias_mw} />
+            {report.mode === 'horizon' && report.summary.count < TOTAL_HOURS && (
+              <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                {number(report.summary.count)} of {TOTAL_HOURS} hours have a forecast this old (
+                {report.horizon_hours} h), so these figures are not like-for-like with shorter horizons.
+              </p>
+            )}
             <Kpis report={report} />
             <p className="text-xs text-slate-500">
               Based on {number(report.summary.count)} hours

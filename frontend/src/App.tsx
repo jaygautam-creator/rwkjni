@@ -1,11 +1,14 @@
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { fetchMeta } from './api/client'
-import { AsyncView } from './components/AsyncView'
+import { AsyncView, Spinner } from './components/AsyncView'
 import { MethodologyDrawer } from './components/MethodologyDrawer'
 import { useAsync } from './hooks/useAsync'
-import { Accuracy, type AccuracySettings } from './views/Accuracy'
-import { DayAhead } from './views/DayAhead'
-import { Horizon } from './views/Horizon'
+import type { AccuracySettings } from './views/Accuracy'
+
+// Each view is its own chunk, so the charting code is only fetched when needed.
+const Accuracy = lazy(() => import('./views/Accuracy').then((m) => ({ default: m.Accuracy })))
+const DayAhead = lazy(() => import('./views/DayAhead').then((m) => ({ default: m.DayAhead })))
+const Horizon = lazy(() => import('./views/Horizon').then((m) => ({ default: m.Horizon })))
 
 const TABS = ['Day-Ahead View', 'Forecast Accuracy', 'Horizon Analysis'] as const
 type Tab = (typeof TABS)[number]
@@ -58,13 +61,15 @@ export default function App() {
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6">
-        {tab === 'Day-Ahead View' && (
-          <AsyncView state={meta}>
-            {(data) => <DayAhead meta={data} date={date} onDateChange={setDate} />}
-          </AsyncView>
-        )}
-        {tab === 'Forecast Accuracy' && <Accuracy settings={accuracy} onChange={setAccuracy} />}
-        {tab === 'Horizon Analysis' && <Horizon />}
+        <Suspense fallback={<Spinner />}>
+          {tab === 'Day-Ahead View' && (
+            <AsyncView state={meta}>
+              {(data) => <DayAhead meta={data} date={date} onDateChange={setDate} />}
+            </AsyncView>
+          )}
+          {tab === 'Forecast Accuracy' && <Accuracy settings={accuracy} onChange={setAccuracy} />}
+          {tab === 'Horizon Analysis' && <Horizon />}
+        </Suspense>
       </main>
       {showMethodology && <MethodologyDrawer meta={meta.data} onClose={closeMethodology} />}
     </div>

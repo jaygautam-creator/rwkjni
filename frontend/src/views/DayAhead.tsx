@@ -93,6 +93,31 @@ function ForecastUsed({ day }: { day: Day }) {
   )
 }
 
+function shiftDay(isoDate: string, days: number): string {
+  const moved = new Date(`${isoDate}T00:00:00Z`)
+  moved.setUTCDate(moved.getUTCDate() + days)
+  return moved.toISOString().slice(0, 10)
+}
+
+function DayArrow({ label, symbol, disabled, onClick }: {
+  label: string
+  symbol: string
+  disabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 shadow-sm hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      {symbol}
+    </button>
+  )
+}
+
 export function DayAhead({ meta, date, onDateChange }: {
   meta: Meta
   date: string
@@ -104,9 +129,13 @@ export function DayAhead({ meta, date, onDateChange }: {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-6">
-        <label className="text-sm font-medium text-slate-700">
-          Delivery day
+        <div className="flex items-center gap-2">
+          <label htmlFor="delivery-day" className="text-sm font-medium text-slate-700">
+            Delivery day
+          </label>
+          <DayArrow label="Previous day" symbol="←" disabled={date <= meta.delivery_start} onClick={() => onDateChange(shiftDay(date, -1))} />
           <input
+            id="delivery-day"
             type="date"
             value={date}
             min={meta.delivery_start}
@@ -115,9 +144,10 @@ export function DayAhead({ meta, date, onDateChange }: {
               const next = event.target.value
               if (next >= meta.delivery_start && next <= meta.delivery_end) onDateChange(next)
             }}
-            className="ml-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 shadow-sm"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm shadow-sm"
           />
-        </label>
+          <DayArrow label="Next day" symbol="→" disabled={date >= meta.delivery_end} onClick={() => onDateChange(shiftDay(date, 1))} />
+        </div>
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={showVintages} onChange={(e) => setShowVintages(e.target.checked)} />
           Show other forecast vintages
@@ -128,7 +158,7 @@ export function DayAhead({ meta, date, onDateChange }: {
           const s = day.summary
           return (
             <div className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                 <Kpi label="Forecast energy" value={number(s.forecast_energy_mwh)} unit="MWh" note={`${s.forecast_hours} hourly points`} />
                 <Kpi label="Actual energy" value={number(s.actual_energy_mwh)} unit="MWh" note={`${s.actual_periods} half-hour periods`} />
                 <Kpi label="Day MAE" value={number(s.mae_mw)} unit="MW" note={`${s.compared_hours} hours compared`} />

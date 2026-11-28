@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { AsyncState } from '../hooks/useAsync'
 
-function Spinner() {
+export function Spinner() {
   return (
     <div role="status" className="flex justify-center py-16">
       <span className="size-8 animate-spin rounded-full border-4 border-slate-200 border-t-blue-600" />
