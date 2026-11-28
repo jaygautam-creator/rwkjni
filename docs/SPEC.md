@@ -36,8 +36,8 @@ Row example:
 **delivery days D from 2026-01-02 to 2026-02-01** (UK local days, Europe/London; in January UK time = UTC).
 
 Fetch windows (with buffer):
-- WINDFOR publishTime: 2025-12-28T00:00Z → 2026-02-02T00:00Z (wide enough that every horizon 0–72 h has a
-  candidate forecast for every delivery hour; decision mode is unaffected because of its deadline rule)
+- WINDFOR publishTime: 2025-12-28T00:00Z → 2026-02-02T00:00Z (each publish only reaches ~21:00 UTC two days ahead, so horizons beyond ~40 h
+  do not cover every hour: h=48 has 589/744 points. The UI flags such points as not like-for-like)
 - FUELHH publishTime: 2026-01-01T12:00Z → 2026-02-02T12:00Z. Then keep startTime within the delivery days.
 
 ### 3.2 Two forecast-selection modes (the heart of the app)
@@ -69,7 +69,7 @@ Forecasts are hourly and actuals are half-hourly. Compare at forecast `startTime
   share of hours where error ≤ buffer (a self-check that should come out at about 90/95).
 - **Systematic bias finding (verified by the planner):** the forecast over-states delivered wind by about 1.7 GW on average,
   and the bias grows with the forecast level (≈ +0.2 GW when the forecast is < 5 GW, ≈ +4.6 GW when it is > 20 GW; actuals peak about 17.8 GW
-  while forecasts reach about 25 GW). The likely cause is that FUELHH is metered output *after* curtailment / grid-constraint actions,
+  while decision forecasts reach about 21.4 GW). The likely cause is that FUELHH is metered output *after* curtailment / grid-constraint actions,
   while WINDFOR is not. This is a real data property, not a bug, and a key client insight. Add a breakdown:
   - **by forecast level**: buckets of 2,500 MW on the forecast value → count, bias, MAE, P10/P90 error
 - Breakdowns:
