@@ -57,6 +57,21 @@ export interface DaySummary {
   compared_hours: number
 }
 
+export interface CorrectedPoint {
+  start_time: string
+  corrected_mw: number
+}
+
+export interface CorrectedDay {
+  model: 'linear'
+  buffer_p90_mw: number
+  buffer_p95_mw: number
+  energy_mwh: number
+  mae_mw: number
+  bias_mw: number
+  points: CorrectedPoint[]
+}
+
 export interface Day {
   delivery_date: string
   decision_deadline: string
@@ -64,6 +79,8 @@ export interface Day {
   actuals: ActualPoint[]
   vintages: Vintage[]
   summary: DaySummary
+  /** Null outside the correction test range. */
+  corrected: CorrectedDay | null
 }
 
 export interface Summary {
@@ -137,6 +154,57 @@ export interface HorizonPoint {
   bias_mw: number | null
 }
 
+export type CorrectionModel = 'raw' | 'constant' | 'linear'
+
+export interface ModelSummary {
+  model: CorrectionModel
+  count: number
+  mae_mw: number | null
+  rmse_mw: number | null
+  bias_mw: number | null
+  nmae_pct: number | null
+  buffer_p90_mw: number | null
+  buffer_p95_mw: number | null
+  coverage_p90_pct: number | null
+  coverage_p95_pct: number | null
+}
+
+export interface CorrectionSummary {
+  test_start: string | null
+  test_end: string | null
+  test_days: number
+  test_hours: number
+  min_train_days: number
+  models: ModelSummary[]
+  mae_improvement_pct: number | null
+  rmse_improvement_pct: number | null
+}
+
+export interface CorrectionHour {
+  start_time: string
+  delivery_date: string
+  forecast_mw: number
+  corrected_mw: number
+  actual_mw: number
+  buffer_p90_mw: number
+  buffer_p95_mw: number
+}
+
+export interface CorrectionParams {
+  delivery_date: string
+  a: number
+  b: number
+  train_days: number
+  train_hours: number
+}
+
+export interface CorrectionDayStats {
+  delivery_date: string
+  count: number
+  raw_mae_mw: number
+  linear_mae_mw: number
+}
+
 async function get<T>(
   path: string,
   params: Record<string, string | number> = {},
@@ -169,3 +237,15 @@ export const fetchAccuracy = (mode: Mode, horizonHours: number, signal?: AbortSi
 
 export const fetchHorizonCurve = (signal?: AbortSignal) =>
   get<HorizonPoint[]>('horizon-curve', {}, signal)
+
+export const fetchCorrectionSummary = (signal?: AbortSignal) =>
+  get<CorrectionSummary>('correction/summary', {}, signal)
+
+export const fetchCorrectionSeries = (signal?: AbortSignal) =>
+  get<CorrectionHour[]>('correction/series', { model: 'linear' }, signal)
+
+export const fetchCorrectionParams = (signal?: AbortSignal) =>
+  get<CorrectionParams[]>('correction/params', {}, signal)
+
+export const fetchCorrectionByDay = (signal?: AbortSignal) =>
+  get<CorrectionDayStats[]>('correction/by-day', {}, signal)

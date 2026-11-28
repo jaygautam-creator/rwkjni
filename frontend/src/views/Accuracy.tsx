@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { fetchAccuracy, fetchSeries, type Accuracy as Report, type Mode } from '../api/client'
+import { fetchAccuracy, fetchCorrectionSummary, fetchSeries, type Accuracy as Report, type Mode } from '../api/client'
 import { AsyncView } from '../components/AsyncView'
 import { Card, Kpi } from '../components/Card'
 import { useAsync } from '../hooks/useAsync'
@@ -28,7 +28,23 @@ function BiasCallout({ bias }: { bias: number | null }) {
   )
 }
 
-function Kpis({ report }: { report: Report }) {
+/** The in-sample buffer's honest counterpart, shown for the decision view only. */
+function OutOfSampleNote({ onOpen }: { onOpen: () => void }) {
+  const summary = useAsync(fetchCorrectionSummary).data
+  const coverage = summary?.models.find((m) => m.model === 'raw')?.coverage_p90_pct
+  if (coverage == null) return null
+  return (
+    <p className="mt-2 text-xs text-slate-700">
+      In-sample. Out-of-sample, this buffer covers only {percent(coverage)}.{' '}
+      <button type="button" onClick={onOpen} className="font-semibold text-blue-700 underline">
+        See Bias Correction
+      </button>
+      .
+    </p>
+  )
+}
+
+function Kpis({ report, onOpenCorrection }: { report: Report; onOpenCorrection: () => void }) {
   const { summary: s, planning_buffer: buffer } = report
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -44,14 +60,16 @@ function Kpis({ report }: { report: Report }) {
           Covered {percent(buffer.coverage_pct)} of hours (in-sample). P95: {mw(buffer.p95_mw)}, covering{' '}
           {percent(buffer.coverage_p95_pct)}.
         </p>
+        {report.mode === 'decision' && <OutOfSampleNote onOpen={onOpenCorrection} />}
       </Card>
     </div>
   )
 }
 
-export function Accuracy({ settings, onChange }: {
+export function Accuracy({ settings, onChange, onOpenCorrection }: {
   settings: AccuracySettings
   onChange: (settings: AccuracySettings) => void
+  onOpenCorrection: () => void
 }) {
   const { mode, horizon } = settings
   const debounced = useDebounced(horizon, 300)
@@ -115,7 +133,7 @@ export function Accuracy({ settings, onChange }: {
                 {report.horizon_hours} h), so these figures are not like-for-like with shorter horizons.
               </p>
             )}
-            <Kpis report={report} />
+            <Kpis report={report} onOpenCorrection={onOpenCorrection} />
             <p className="text-xs text-slate-500">
               Based on {number(report.summary.count)} hours
               {report.mode === 'horizon' && ` at a horizon of ${report.horizon_hours} h`}.

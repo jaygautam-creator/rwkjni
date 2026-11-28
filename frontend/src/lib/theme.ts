@@ -1,6 +1,7 @@
 export const COLORS = {
   forecast: '#2563eb',
   actual: '#1e293b',
+  corrected: '#16a34a',
   band: '#93c5fd',
   vintage: '#94a3b8',
   over: '#d97706', // positive error: over-forecast, desk is short

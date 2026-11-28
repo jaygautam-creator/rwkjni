@@ -8,10 +8,11 @@ import type { AccuracySettings } from './views/Accuracy'
 
 // Each view is its own chunk, so the charting code is only fetched when needed.
 const Accuracy = lazy(() => import('./views/Accuracy').then((m) => ({ default: m.Accuracy })))
+const Correction = lazy(() => import('./views/Correction').then((m) => ({ default: m.Correction })))
 const DayAhead = lazy(() => import('./views/DayAhead').then((m) => ({ default: m.DayAhead })))
 const Horizon = lazy(() => import('./views/Horizon').then((m) => ({ default: m.Horizon })))
 
-const TABS = ['Day-Ahead View', 'Forecast Accuracy', 'Horizon Analysis'] as const
+const TABS = ['Day-Ahead View', 'Forecast Accuracy', 'Horizon Analysis', 'Bias Correction'] as const
 type Tab = (typeof TABS)[number]
 
 export default function App() {
@@ -43,7 +44,7 @@ export default function App() {
               Methodology
             </button>
           </div>
-          <nav className="mt-4 flex gap-4 overflow-x-auto sm:gap-6">
+          <nav className="mt-4 flex flex-wrap gap-x-4 gap-y-2 sm:gap-x-6">
             {TABS.map((name) => (
               <button
                 key={name}
@@ -74,8 +75,18 @@ export default function App() {
                 {(data) => <DayAhead meta={data} date={date} onDateChange={setDate} />}
               </AsyncView>
             )}
-            {tab === 'Forecast Accuracy' && <Accuracy settings={accuracy} onChange={setAccuracy} />}
+            {tab === 'Forecast Accuracy' && (
+              <Accuracy
+                settings={accuracy}
+                onChange={setAccuracy}
+                onOpenCorrection={() => {
+                  setTab('Bias Correction')
+                  window.scrollTo(0, 0)
+                }}
+              />
+            )}
             {tab === 'Horizon Analysis' && <Horizon />}
+            {tab === 'Bias Correction' && <Correction />}
           </Suspense>
         </ErrorBoundary>
       </main>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { fetchDay, type Day, type Meta } from '../api/client'
+import { fetchCorrectionSummary, fetchDay, type Day, type Meta } from '../api/client'
 import { AsyncView } from '../components/AsyncView'
 import { ChartCard, Kpi, type LegendItem } from '../components/Card'
 import { ChartTooltip, type TooltipContent } from '../components/ChartTooltip'
@@ -13,6 +13,7 @@ interface Row {
   t: number
   forecast?: number
   actual?: number
+  corrected?: number
   band?: [number, number]
   [vintage: `v${number}`]: number | undefined
 }
@@ -31,6 +32,7 @@ function toRows(day: Day): Row[] {
     row.forecast = f.forecast_mw
     if (f.band_low_mw != null && f.band_high_mw != null) row.band = [f.band_low_mw, f.band_high_mw]
   }
+  for (const p of day.corrected?.points ?? []) at(p.start_time).corrected = p.corrected_mw
   day.vintages.forEach((vintage, i) => {
     for (const p of vintage.points) at(p.start_time)[`v${i}`] = p.forecast_mw
   })
@@ -40,18 +42,24 @@ function toRows(day: Day): Row[] {
 function describe(row: Row): TooltipContent {
   const rows: [string, string][] = []
   if (row.forecast !== undefined) rows.push(['Decision forecast', mw(row.forecast)])
+  if (row.corrected !== undefined) rows.push(['Corrected forecast', mw(row.corrected)])
   if (row.actual !== undefined) rows.push(['Actual', mw(row.actual)])
   if (row.band) rows.push(['80% band', `${number(row.band[0])}–${mw(row.band[1])}`])
   return { title: ukDayTime(row.t), rows }
 }
 
-function DayChart({ day, showVintages }: { day: Day; showVintages: boolean }) {
+function DayChart({ day, showVintages, showCorrected }: {
+  day: Day
+  showVintages: boolean
+  showCorrected: boolean
+}) {
   const rows = useMemo(() => toRows(day), [day])
   const legend: LegendItem[] = [
     { label: 'Decision forecast', color: COLORS.forecast },
     { label: 'Actual (half-hourly)', color: COLORS.actual },
     { label: '80% historical error band (in-sample)', color: COLORS.band, shape: 'box' },
   ]
+  if (showCorrected) legend.splice(1, 0, { label: 'Corrected forecast', color: COLORS.corrected })
   if (showVintages) legend.push({ label: 'Other forecast vintages', color: COLORS.vintage })
 
   return (
@@ -69,6 +77,9 @@ function DayChart({ day, showVintages }: { day: Day; showVintages: boolean }) {
             ))}
           <Line dataKey="actual" stroke={COLORS.actual} strokeWidth={2} dot={false} isAnimationActive={false} />
           <Line dataKey="forecast" stroke={COLORS.forecast} strokeWidth={3} dot={false} connectNulls isAnimationActive={false} />
+          {showCorrected && (
+            <Line dataKey="corrected" stroke={COLORS.corrected} strokeWidth={2.5} dot={false} connectNulls isAnimationActive={false} />
+          )}
         </ComposedChart>
       </ResponsiveContainer>
     </ChartCard>
@@ -154,6 +165,9 @@ export function DayAhead({ meta, date, onDateChange }: {
   onDateChange: (date: string) => void
 }) {
   const [showVintages, setShowVintages] = useState(false)
+  const [wantCorrected, setWantCorrected] = useState(true)
+  // Only used to say when the corrected forecast starts; the view works without it.
+  const testStart = useAsync(fetchCorrectionSummary).data?.test_start
   const state = useAsync(useCallback((signal: AbortSignal) => fetchDay(date, signal), [date]))
 
   return (
@@ -175,15 +189,25 @@ export function DayAhead({ meta, date, onDateChange }: {
           <input type="checkbox" checked={showVintages} onChange={(e) => setShowVintages(e.target.checked)} />
           Show other forecast vintages
         </label>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={wantCorrected} onChange={(e) => setWantCorrected(e.target.checked)} />
+          Show corrected forecast
+        </label>
       </div>
       {date === meta.delivery_end && (
         <p role="note" className="text-xs text-slate-600">
           Delivery {shortDay(date)} = decision made {shortDay(shiftDay(date, -1))}
         </p>
       )}
+      {testStart && date < testStart && (
+        <p className="text-xs text-slate-500">
+          Corrected forecast starts {shortDay(testStart)} (needs 7 days of history)
+        </p>
+      )}
       <AsyncView state={state}>
         {(day) => {
           const s = day.summary
+          const corrected = wantCorrected ? day.corrected : null
           return (
             <div className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
@@ -192,8 +216,14 @@ export function DayAhead({ meta, date, onDateChange }: {
                 <Kpi label="Day MAE" value={number(s.mae_mw)} unit="MW" note={`${s.compared_hours} hours compared`} />
                 <Kpi label="Day bias" value={signed(s.bias_mw)} unit="MW" note={s.bias_mw == null ? undefined : s.bias_mw > 0 ? 'Over-forecast: short of power' : 'Under-forecast: surplus power'} />
                 <ForecastUsed day={day} />
+                {corrected && (
+                  <>
+                    <Kpi label="Corrected forecast energy" value={number(corrected.energy_mwh)} unit="MWh" note="Linear bias correction" />
+                    <Kpi label="Corrected day MAE" value={number(corrected.mae_mw)} unit="MW" note={`Raw: ${mw(s.mae_mw)}`} />
+                  </>
+                )}
               </div>
-              <DayChart day={day} showVintages={showVintages} />
+              <DayChart day={day} showVintages={showVintages} showCorrected={corrected != null} />
             </div>
           )
         }}

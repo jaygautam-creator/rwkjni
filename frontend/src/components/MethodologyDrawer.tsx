@@ -35,6 +35,10 @@ export function MethodologyDrawer({ meta, onClose }: { meta?: Meta; onClose: () 
       'The likely cause is curtailment: the actuals (FUELHH) are metered output after curtailment and grid-constraint actions, while the forecast (WINDFOR) is not. This would explain why the gap widens on windy days.',
     ],
     [
+      'Bias correction',
+      'Corrected = a + b × forecast, never below zero, refitted for every delivery day using only days up to two days before it (results known at the 11:00 deadline), with at least 7 such days. Its figures are out-of-sample and compared with the raw forecast on identical hours. One month of data: a pilot model, not a production forecast.',
+    ],
+    [
       'Planning buffer',
       'The 90th and 95th percentiles of all errors, never below zero. Coverage is the share of hours whose error was within the buffer. It is measured on the same January data used to set it.',
     ],
