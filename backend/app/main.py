@@ -3,7 +3,7 @@
 import threading
 from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -116,6 +116,30 @@ def accuracy(
 def horizon_curve(analysis: AnalysisDep):
     """Error versus forecast horizon."""
     return analysis.horizon_curve
+
+
+@router.get("/correction/summary", response_model=schemas.CorrectionSummary)
+def correction_summary(analysis: AnalysisDep):
+    """Out-of-sample comparison of the raw, constant and linear models."""
+    return analysis.correction_summary
+
+
+@router.get("/correction/series", response_model=list[schemas.CorrectionHour])
+def correction_series(analysis: AnalysisDep, model: Literal["linear", "constant"] = "linear"):
+    """Per-hour walk-forward predictions."""
+    return analysis.correction[model].hours
+
+
+@router.get("/correction/params", response_model=list[schemas.CorrectionParams])
+def correction_params(analysis: AnalysisDep):
+    """Per-day coefficients of the linear model."""
+    return analysis.correction["linear"].params
+
+
+@router.get("/correction/by-day", response_model=list[schemas.CorrectionDay])
+def correction_by_day(analysis: AnalysisDep):
+    """Daily MAE of the raw and linear forecasts."""
+    return analysis.correction_by_day()
 
 
 def _data_unavailable(_: Request, exc: Exception) -> JSONResponse:

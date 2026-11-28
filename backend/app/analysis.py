@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from functools import cached_property
 
-from . import config, metrics, selection
+from . import config, correction, metrics, selection
 from .data_store import Dataset
 
 
@@ -55,6 +55,66 @@ class Analysis:
         """Metrics for each configured horizon."""
         return [metrics.horizon_point(h, self.pairs("horizon", h)) for h in config.HORIZONS]
 
+    @cached_property
+    def correction(self) -> dict[str, correction.WalkForward]:
+        """Walk-forward results for every model, fitted on the decision-mode pairs."""
+        return {m: correction.walk_forward(self.decision_pairs, m) for m in correction.MODELS}
+
+    @cached_property
+    def correction_summary(self) -> dict:
+        """Model comparison over the identical test hours."""
+        models = [
+            {"model": name, **metrics.correction_summary(result.hours)}
+            for name, result in self.correction.items()
+        ]
+        rows = {row["model"]: row for row in models}
+        days = [p.delivery_date for p in self.correction["linear"].params]
+
+        def improvement(key: str) -> float | None:
+            raw, linear = rows["raw"][key], rows["linear"][key]
+            return (raw - linear) / raw * 100 if raw else None
+
+        return {
+            "test_start": days[0] if days else None,
+            "test_end": days[-1] if days else None,
+            "test_days": len(days),
+            "test_hours": rows["linear"]["count"],
+            "min_train_days": config.MIN_TRAIN_DAYS,
+            "models": models,
+            "mae_improvement_pct": improvement("mae_mw"),
+            "rmse_improvement_pct": improvement("rmse_mw"),
+        }
+
+    def correction_by_day(self) -> list[dict]:
+        """Daily MAE, raw against linear, on the same hours."""
+        raw = metrics.by_day(self.correction["raw"].hours, config.LOCAL_TZ)
+        linear = metrics.by_day(self.correction["linear"].hours, config.LOCAL_TZ)
+        return [
+            {
+                "delivery_date": r["delivery_date"],
+                "count": r["count"],
+                "raw_mae_mw": r["mae_mw"],
+                "linear_mae_mw": c["mae_mw"],
+            }
+            for r, c in zip(raw, linear, strict=True)
+        ]
+
+    def corrected_day(self, delivery_date: date) -> dict | None:
+        """The linear model for one day, or None outside the test range."""
+        hours = [h for h in self.correction["linear"].hours if h.delivery_date == delivery_date]
+        if not hours:
+            return None
+        errors = [h.error_mw for h in hours]
+        return {
+            "model": "linear",
+            "buffer_p90_mw": hours[0].buffer_p90_mw,
+            "buffer_p95_mw": hours[0].buffer_p95_mw,
+            "energy_mwh": sum(h.corrected_mw for h in hours),
+            "mae_mw": metrics.mae(errors),
+            "bias_mw": metrics.bias(errors),
+            "points": [{"start_time": h.start_time, "corrected_mw": h.corrected_mw} for h in hours],
+        }
+
     def band(self, start_time: datetime, forecast_mw: float) -> dict:
         """Uncertainty band fields for a decision forecast point."""
         low, high = metrics.uncertainty_band(start_time, forecast_mw, self.offsets, config.LOCAL_TZ)
@@ -104,6 +164,7 @@ class Analysis:
             "actuals": [{"start_time": a.start_time, "actual_mw": a.generation} for a in actuals],
             "vintages": self._vintages([t for t in self.targets if on_day(t)]),
             "summary": self._day_summary(decision, actuals),
+            "corrected": self.corrected_day(delivery_date),
         }
 
     def _vintages(self, targets: list[datetime]) -> list[dict]:

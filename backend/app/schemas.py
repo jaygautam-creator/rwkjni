@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 Mode = Literal["decision", "horizon"]
 
@@ -71,6 +71,21 @@ class DaySummary(BaseModel):
     compared_hours: int
 
 
+class CorrectedPoint(BaseModel):
+    start_time: datetime
+    corrected_mw: float
+
+
+class CorrectedDay(BaseModel):
+    model: Literal["linear"]
+    buffer_p90_mw: float
+    buffer_p95_mw: float
+    energy_mwh: float
+    mae_mw: float
+    bias_mw: float
+    points: list[CorrectedPoint]
+
+
 class Day(BaseModel):
     delivery_date: date
     decision_deadline: datetime
@@ -78,6 +93,7 @@ class Day(BaseModel):
     actuals: list[ActualPoint]
     vintages: list[Vintage]
     summary: DaySummary
+    corrected: CorrectedDay | None = None
 
 
 class Summary(BaseModel):
@@ -149,3 +165,56 @@ class HorizonPoint(BaseModel):
     mae_mw: float | None
     rmse_mw: float | None
     bias_mw: float | None
+
+
+class ModelSummary(BaseModel):
+    model: Literal["raw", "constant", "linear"]
+    count: int
+    mae_mw: float | None
+    rmse_mw: float | None
+    bias_mw: float | None
+    nmae_pct: float | None
+    buffer_p90_mw: float | None
+    buffer_p95_mw: float | None
+    coverage_p90_pct: float | None
+    coverage_p95_pct: float | None
+
+
+class CorrectionSummary(BaseModel):
+    test_start: date | None
+    test_end: date | None
+    test_days: int
+    test_hours: int
+    min_train_days: int
+    models: list[ModelSummary]
+    mae_improvement_pct: float | None
+    rmse_improvement_pct: float | None
+
+
+class CorrectionHour(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    start_time: datetime
+    delivery_date: date
+    forecast_mw: float
+    corrected_mw: float
+    actual_mw: float
+    buffer_p90_mw: float
+    buffer_p95_mw: float
+
+
+class CorrectionParams(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    delivery_date: date
+    a: float
+    b: float
+    train_days: int
+    train_hours: int
+
+
+class CorrectionDay(BaseModel):
+    delivery_date: date
+    count: int
+    raw_mae_mw: float
+    linear_mae_mw: float

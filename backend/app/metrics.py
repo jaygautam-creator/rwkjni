@@ -194,3 +194,31 @@ def uncertainty_band(
         return None, None
     p10, p90 = hour_offsets
     return max(0.0, forecast_mw - p90), max(0.0, forecast_mw - p10)
+
+
+def correction_summary(hours: Sequence) -> dict:
+    """Out-of-sample metrics for walk-forward results (objects like correction.CorrectedHour).
+
+    Buffers are the mean over days of each day's buffer; coverage is the share of hours
+    whose error was within that day's own buffer.
+    """
+    errors = [h.error_mw for h in hours]
+    mean_abs = mae(errors)
+    mean_actual = _mean([h.actual_mw for h in hours])
+    daily = {h.delivery_date: h for h in hours}.values()
+
+    def coverage(attribute: str) -> float | None:
+        within = [h.error_mw <= getattr(h, attribute) for h in hours]
+        return sum(within) / len(within) * 100 if within else None
+
+    return {
+        "count": len(errors),
+        "mae_mw": mean_abs,
+        "rmse_mw": rmse(errors),
+        "bias_mw": bias(errors),
+        "nmae_pct": mean_abs / mean_actual * 100 if mean_actual else None,
+        "buffer_p90_mw": _mean([h.buffer_p90_mw for h in daily]),
+        "buffer_p95_mw": _mean([h.buffer_p95_mw for h in daily]),
+        "coverage_p90_pct": coverage("buffer_p90_mw"),
+        "coverage_p95_pct": coverage("buffer_p95_mw"),
+    }

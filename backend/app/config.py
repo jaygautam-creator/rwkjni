@@ -26,6 +26,10 @@ HORIZONS = (0, 1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 30, 36, 42, 48)
 MAX_HORIZON_HOURS = 72
 HISTOGRAM_BIN_MW = 500
 FORECAST_LEVEL_BUCKET_MW = 2500
+
+# Bias correction (SPEC 8): train on delivery days <= D - TRAIN_LAG_DAYS.
+TRAIN_LAG_DAYS = 2
+MIN_TRAIN_DAYS = 7
 ERROR_PERCENTILES = (5, 10, 25, 50, 75, 90, 95)
 
 SNAPSHOT_PATH = Path(__file__).resolve().parent.parent / "data" / "snapshot.json"
