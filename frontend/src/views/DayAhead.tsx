@@ -5,7 +5,7 @@ import { AsyncView } from '../components/AsyncView'
 import { ChartCard, Kpi, type LegendItem } from '../components/Card'
 import { ChartTooltip, type TooltipContent } from '../components/ChartTooltip'
 import { useAsync } from '../hooks/useAsync'
-import { isSelectableDay, shiftDay } from '../lib/dates'
+import { isSelectableDay, shiftDay, shortDay } from '../lib/dates'
 import { gigawatts, mw, number, signed, ukDayTime, ukTime } from '../lib/format'
 import { AXIS, COLORS } from '../lib/theme'
 
@@ -167,11 +167,20 @@ export function DayAhead({ meta, date, onDateChange }: {
           <DateInput date={date} min={meta.delivery_start} max={meta.delivery_end} onDateChange={onDateChange} />
           <DayArrow label="Next day" symbol="→" disabled={date >= meta.delivery_end} onClick={() => onDateChange(shiftDay(date, 1))} />
         </div>
+        <p className="text-xs text-slate-500">
+          Available: {shortDay(meta.delivery_start)} – {shortDay(meta.delivery_end)}{' '}
+          {meta.delivery_end.slice(0, 4)}
+        </p>
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={showVintages} onChange={(e) => setShowVintages(e.target.checked)} />
           Show other forecast vintages
         </label>
       </div>
+      {date === meta.delivery_end && (
+        <p role="note" className="text-xs text-slate-600">
+          Delivery {shortDay(date)} = decision made {shortDay(shiftDay(date, -1))}
+        </p>
+      )}
       <AsyncView state={state}>
         {(day) => {
           const s = day.summary

@@ -6,6 +6,9 @@ the wind fleet delivered, and measures how wrong those forecasts were, so a trad
 (for example thermal) with a known historical error margin. It covers purchase decisions made in January
 2026 (delivery days 2 January to 1 February), using public Elexon BMRS data.
 
+**It is a backtest, not a forecast of the future:** it replays past decisions, because forecast accuracy can
+only be measured once actual generation is known.
+
 **Live app:** https://windsight-rwkjni.vercel.app
 
 ## Key findings

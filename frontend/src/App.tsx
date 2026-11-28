@@ -31,7 +31,8 @@ export default function App() {
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">WindSight</h1>
               <p className="text-sm text-slate-500">
-                Day-ahead wind forecast intelligence · GB national wind · January 2026
+                Day-ahead wind forecast backtest · GB national wind · Decisions made in January 2026
+                (delivery 2 Jan – 1 Feb 2026)
               </p>
             </div>
             <button
@@ -62,6 +63,10 @@ export default function App() {
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6">
+        <p className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+          Historical replay: each day shows the forecast available at the 11:00 decision deadline the
+          day before, compared with what the wind actually generated.
+        </p>
         <ErrorBoundary key={tab}>
           <Suspense fallback={<Spinner />}>
             {tab === 'Day-Ahead View' && (

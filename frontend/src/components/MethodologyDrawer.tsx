@@ -10,6 +10,10 @@ export function MethodologyDrawer({ meta, onClose }: { meta?: Meta; onClose: () 
 
   const sections: [string, string][] = [
     [
+      'What this is',
+      'A backtest of day-ahead decisions made in January 2026: each delivery day is replayed with only the forecast that was available at its decision deadline. It is not a forecast of the future, because accuracy can only be measured once the actual generation is known.',
+    ],
+    [
       'Decision deadline',
       meta?.decision_deadline_rule ??
         'For delivery day D, use the latest forecast published at or before 11:00 Europe/London on D-1.',
