@@ -6,7 +6,7 @@ the wind fleet delivered, and measures how wrong those forecasts were, so a trad
 (for example thermal) with a known historical error margin. It covers purchase decisions made in January
 2026 (delivery days 2 January to 1 February), using public Elexon BMRS data.
 
-**Live app:** <VERCEL_URL_PLACEHOLDER>
+**Live app:** https://windsight-rwkjni.vercel.app
 
 ## Key findings
 
