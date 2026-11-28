@@ -158,7 +158,7 @@ Also give an honest, out-of-sample planning buffer, which replaces the in-sample
 ### 8.2 The no-peeking rule (most important)
 The correction for delivery day D may only use information a trader had at the decision deadline (11:00 UK on D-1).
 Actuals for D-1 are incomplete at that time, so **train only on delivery days ≤ D-2** (expanding window).
-Require **at least 7 training days**, so corrected results exist for delivery days **2026-01-09 … 2026-02-01**.
+Require **at least 7 training days**, so corrected results exist for delivery days **2026-01-10 … 2026-02-01** (D-2 must leave 7 full training days: 2–8 Jan).
 Every comparison (raw vs corrected) must use **exactly the same set of hours**. Never compare across different hours.
 
 ### 8.3 Models (all fitted on decision-mode pairs: forecast_mw → actual_mw)
@@ -173,7 +173,7 @@ likewise P95. Realised coverage = the share of test hours where (prediction − 
 Report this for `raw` and `linear`. This is the honest version of the section 3.4 buffer.
 
 ### 8.5 Reference numbers from the planner's prototype (for verification)
-Test set: delivery days 9 Jan – 1 Feb, 552 hours. Tolerance: MAE/bias/RMSE within ±1%; coverage within ±1.5 pp
+Test set: delivery days 10 Jan – 1 Feb, 552 hours. Tolerance: MAE/bias/RMSE within ±1%; coverage within ±1.5 pp
 (the prototype used a nearest-rank percentile, while the app uses linear interpolation).
 | model | MAE | bias | RMSE | OOS P90 coverage |
 |---|---|---|---|---|
