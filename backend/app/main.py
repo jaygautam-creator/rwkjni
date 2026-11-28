@@ -2,11 +2,12 @@
 
 import threading
 from datetime import date
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from . import config, data_store, schemas
 from .analysis import Analysis
@@ -121,6 +122,20 @@ def _data_unavailable(_: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 
+def _mount_frontend(application: FastAPI, directory: Path) -> None:
+    """Serve built files, falling back to index.html for any other non-/api path."""
+    root = directory.resolve()
+
+    @application.get("/{path:path}", include_in_schema=False)
+    def spa(path: str) -> FileResponse:
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "Not Found")
+        requested = (root / path).resolve()
+        if requested.is_relative_to(root) and requested.is_file():
+            return FileResponse(requested)
+        return FileResponse(root / "index.html")
+
+
 def create_app() -> FastAPI:
     """Assemble the application."""
     application = FastAPI(title="WindSight API")
@@ -132,6 +147,9 @@ def create_app() -> FastAPI:
     )
     application.add_exception_handler(data_store.DataUnavailableError, _data_unavailable)
     application.include_router(router)
+    directory = config.static_dir()
+    if (directory / "index.html").is_file():
+        _mount_frontend(application, directory)  # registered last so /api keeps priority
     return application
 
 

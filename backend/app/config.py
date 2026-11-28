@@ -29,8 +29,14 @@ FORECAST_LEVEL_BUCKET_MW = 2500
 ERROR_PERCENTILES = (5, 10, 25, 50, 75, 90, 95)
 
 SNAPSHOT_PATH = Path(__file__).resolve().parent.parent / "data" / "snapshot.json"
+DEFAULT_STATIC_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 CORS_ORIGINS = ["http://localhost:5173"]
 DATA_SOURCES = ("auto", "live", "snapshot")
+
+
+def static_dir() -> Path:
+    """Directory of the built frontend: the STATIC_DIR env var, default frontend/dist."""
+    return Path(os.getenv("STATIC_DIR") or DEFAULT_STATIC_DIR)
 
 
 def data_source_setting() -> str:
