@@ -1,0 +1,16 @@
+.git
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/*.tsbuildinfo
+**/.coverage
+**/htmlcov
+**/test-results
+**/.env
+**/.env.*
+**/.DS_Store
+.vercel
