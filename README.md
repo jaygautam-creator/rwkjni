@@ -68,7 +68,7 @@ first test day is 10 January. The buffer for D is the P90/P95 of the model's tra
 zero); coverage is measured on D. "Constant" subtracts the mean training error instead.
 
 **Caveats.** One month of data. A straight line cannot capture non-linear curtailment perfectly. The
-coefficients drift considerably as the window grows (a ranges from 356 to 2,227 MW and b from 0.70 to 0.86
+coefficients drift considerably as the window grows (a ranges from 356 to 2,220 MW and b from 0.70 to 0.86
 across the test days). The corrected
 forecast still runs high on average. This is a pilot model, not a production forecast.
 
