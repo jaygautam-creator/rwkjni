@@ -1,0 +1,122 @@
+import { useCallback } from 'react'
+import { fetchAccuracy, fetchSeries, type Accuracy as Report, type Mode } from '../api/client'
+import { AsyncView } from '../components/AsyncView'
+import { Card, Kpi } from '../components/Card'
+import { useAsync } from '../hooks/useAsync'
+import { useDebounced } from '../hooks/useDebounced'
+import { mw, number, percent, signed } from '../lib/format'
+import { AccuracyCharts } from './AccuracyCharts'
+
+const MAX_SLIDER_HOURS = 48
+
+export interface AccuracySettings {
+  mode: Mode
+  horizon: number
+}
+
+function BiasCallout({ bias }: { bias: number | null }) {
+  if (bias == null) return null
+  const text =
+    bias > 0
+      ? `The forecast over-states delivered wind, most strongly on windy days. A naive buyer would be short by ${mw(bias)} on average.`
+      : `On average the forecast does not over-state delivered wind (bias ${signed(bias)} MW).`
+  return (
+    <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 shadow-sm">
+      {text}
+    </div>
+  )
+}
+
+function Kpis({ report }: { report: Report }) {
+  const { summary: s, planning_buffer: buffer } = report
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Kpi label="MAE" value={number(s.mae_mw)} unit="MW" note="Mean absolute error" />
+      <Kpi label="RMSE" value={number(s.rmse_mw)} unit="MW" note="Penalises large misses" />
+      <Kpi label="Bias" value={signed(s.bias_mw)} unit="MW" note="Positive = over-forecast" />
+      <Kpi label="nMAE" value={percent(s.nmae_pct)} note="MAE ÷ mean actual" />
+      <Card className="border-blue-300 bg-blue-50 sm:col-span-2 lg:col-span-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-blue-800">Planning buffer (P90)</p>
+        <p className="mt-1 text-3xl font-semibold text-slate-900">{mw(buffer.p90_mw)}</p>
+        <p className="mt-1 text-sm text-slate-800">{buffer.message}</p>
+        <p className="mt-1 text-xs text-slate-600">
+          Covered {percent(buffer.coverage_pct)} of hours (in-sample). P95: {mw(buffer.p95_mw)}, covering{' '}
+          {percent(buffer.coverage_p95_pct)}.
+        </p>
+      </Card>
+    </div>
+  )
+}
+
+export function Accuracy({ settings, onChange }: {
+  settings: AccuracySettings
+  onChange: (settings: AccuracySettings) => void
+}) {
+  const { mode, horizon } = settings
+  const debounced = useDebounced(horizon, 300)
+  // The horizon is irrelevant in decision mode, so keep it from triggering reloads there.
+  const requested = mode === 'horizon' ? debounced : 0
+  const state = useAsync(
+    useCallback(
+      async (signal: AbortSignal) => {
+        const [report, series] = await Promise.all([
+          fetchAccuracy(mode, requested, signal),
+          fetchSeries(mode, requested, signal),
+        ])
+        return { report, series }
+      },
+      [mode, requested],
+    ),
+  )
+
+  const button = (value: Mode, label: string) => (
+    <button
+      type="button"
+      aria-pressed={mode === value}
+      onClick={() => onChange({ mode: value, horizon })}
+      className={`rounded-md px-3 py-1.5 text-sm font-medium ${
+        mode === value ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+      }`}
+    >
+      {label}
+    </button>
+  )
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
+          {button('decision', 'Decision deadline (11:00 D-1)')}
+          {button('horizon', 'Custom horizon')}
+        </div>
+        {mode === 'horizon' && (
+          <label className="flex items-center gap-3 text-sm text-slate-700">
+            Horizon
+            <input
+              type="range"
+              min={0}
+              max={MAX_SLIDER_HOURS}
+              value={horizon}
+              onChange={(e) => onChange({ mode, horizon: Number(e.target.value) })}
+              className="w-56"
+            />
+            <span className="w-12 font-semibold tabular-nums">{horizon} h</span>
+          </label>
+        )}
+      </div>
+      <AsyncView state={state}>
+        {({ report, series }) => (
+          <div className="space-y-4">
+            <BiasCallout bias={report.summary.bias_mw} />
+            <Kpis report={report} />
+            <p className="text-xs text-slate-500">
+              Based on {number(report.summary.count)} hours
+              {report.mode === 'horizon' && ` at a horizon of ${report.horizon_hours} h`}.
+            </p>
+            <AccuracyCharts report={report} series={series} />
+          </div>
+        )}
+      </AsyncView>
+    </div>
+  )
+}
