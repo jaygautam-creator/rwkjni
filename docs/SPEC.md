@@ -148,3 +148,40 @@ Loading and error states are required.
 - `ruff` clean. Frontend `npm run build` passes with no TypeScript errors.
 - README: what it is, a file/dir map, how to run (docker compose, and local dev), methodology, live URL,
   and an **"AI tools used" section** (Claude Opus for design/planning, Claude Sonnet for implementation).
+
+## 8. Bias-corrected forecast (phase 2), designed and prototyped by the planner
+
+### 8.1 Goal
+Remove the systematic over-forecast (section 3.4) with a simple, explainable correction, and prove it **out-of-sample**.
+Also give an honest, out-of-sample planning buffer, which replaces the in-sample caveat.
+
+### 8.2 The no-peeking rule (most important)
+The correction for delivery day D may only use information a trader had at the decision deadline (11:00 UK on D-1).
+Actuals for D-1 are incomplete at that time, so **train only on delivery days ≤ D-2** (expanding window).
+Require **at least 7 training days**, so corrected results exist for delivery days **2026-01-09 … 2026-02-01**.
+Every comparison (raw vs corrected) must use **exactly the same set of hours**. Never compare across different hours.
+
+### 8.3 Models (all fitted on decision-mode pairs: forecast_mw → actual_mw)
+- `raw`: the Elexon decision forecast, unchanged (the baseline).
+- `constant`: forecast − mean(training error).
+- `linear` (**the default product model**): ordinary least squares, actual = a + b·forecast. Prediction clipped at ≥ 0.
+  Closed-form OLS in pure Python (no numpy). Refit for every delivery day (walk-forward).
+
+### 8.4 Out-of-sample planning buffer
+For each test day D: buffer_P90(D) = P90 of the model's **training** errors (same percentile function as metrics.py);
+likewise P95. Realised coverage = the share of test hours where (prediction − actual) ≤ buffer for that day.
+Report this for `raw` and `linear`. This is the honest version of the section 3.4 buffer.
+
+### 8.5 Reference numbers from the planner's prototype (for verification)
+Test set: delivery days 9 Jan – 1 Feb, 552 hours. Tolerance: MAE/bias/RMSE within ±1%; coverage within ±1.5 pp
+(the prototype used a nearest-rank percentile, while the app uses linear interpolation).
+| model | MAE | bias | RMSE | OOS P90 coverage |
+|---|---|---|---|---|
+| raw | 2,103 | +1,856 | 2,630 | 85.1% |
+| constant | 1,501 | +303 | 1,962 | n/a |
+| linear | 1,266 | +264 | 1,685 | 89.3% |
+If the implementation is far outside these numbers, suspect leakage (training on D or D-1) or misaligned hours.
+
+### 8.6 Caveats to state in the UI and README
+One month of data; a linear model can't capture non-linear curtailment perfectly; coefficients drift as the window grows
+(show them); this is a pilot model, not a production forecast.
